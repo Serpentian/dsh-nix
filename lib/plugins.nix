@@ -83,6 +83,8 @@ let
       # and Nix reports the actual recursive hash at build time.
       outputHash = if hash == "" then lib.fakeHash else hash;
       nativeBuildInputs = [ pkgs.nodejs pkgs.pnpm_11 ];
+      SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
+      NODE_EXTRA_CA_CERTS = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
       impureEnvVars = pkgs.lib.fetchers.proxyImpureEnvVars ++ [ "NIX_NPM_REGISTRY" ];
       buildCommand = ''
         export HOME=/build/home
@@ -91,6 +93,13 @@ let
         mkdir -p /build/project
         cd /build/project
         printf '%s' '{"name":"dsh-profile-plugins","private":true,"version":"0.0.0","type":"module"}' > package.json
+        cat > pnpm-workspace.yaml <<'EOF'
+packages:
+  - .
+
+nodeLinker: hoisted
+autoInstallPeers: false
+EOF
         ${specCopies}
         pnpm add --package-import-method=copy ${lib.escapeShellArgs contextualSpecs}
         node -e 'const fs=require("fs"); const p=JSON.parse(fs.readFileSync("package.json")); p.dependencies=Object.fromEntries(Object.keys(p.dependencies||{}).map(k=>[k,"0.0.0"])); fs.writeFileSync("package.json", JSON.stringify(p));'

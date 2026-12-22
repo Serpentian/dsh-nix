@@ -112,7 +112,19 @@ let
       if [ -n "$specRoot" ]; then
         for entry in "$specRoot"/node_modules/*; do
           [ -e "$entry" ] || continue
-          ln -s "$entry" "$out/node_modules/$(basename "$entry")"
+          name=$(basename "$entry")
+          case "$name" in
+            @*)
+              mkdir -p "$out/node_modules/$name"
+              for child in "$entry"/*; do
+                [ -e "$child" ] || continue
+                ln -s "$child" "$out/node_modules/$name/$(basename "$child")"
+              done
+              ;;
+            *)
+              ln -s "$entry" "$out/node_modules/$name"
+              ;;
+          esac
         done
       fi
 

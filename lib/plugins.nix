@@ -101,7 +101,12 @@ nodeLinker: hoisted
 autoInstallPeers: false
 EOF
         ${specCopies}
-        pnpm add --package-import-method=copy ${lib.escapeShellArgs contextualSpecs}
+        # Disable release-age checks so resolution stays reproducible when a
+        # spec points at a freshly published package.
+        pnpm add \
+          --config.minimum-release-age=0 \
+          --package-import-method=copy \
+          ${lib.escapeShellArgs contextualSpecs}
         node -e 'const fs=require("fs"); const p=JSON.parse(fs.readFileSync("package.json")); p.dependencies=Object.fromEntries(Object.keys(p.dependencies||{}).map(k=>[k,"0.0.0"])); fs.writeFileSync("package.json", JSON.stringify(p));'
         mkdir -p node_modules/.dsh-spec
         node -e 'const fs=require("fs"); const p=JSON.parse(fs.readFileSync("package.json")); for (const k of Object.keys(p.dependencies||{})) console.log(k);' |

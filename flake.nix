@@ -20,7 +20,7 @@
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
   inputs.dsh = {
-    url = "github:deepseek-ai/deepseek-harness/3c8592f5417a5cb74e52832ac656260f3a3b58ee";
+    url = "github:deepseek-ai/deepseek-harness/a27af8b2726eccfcbdbffc1c79b5100248bb81bc";
     flake = false;
   };
 

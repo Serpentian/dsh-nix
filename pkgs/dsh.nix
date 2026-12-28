@@ -6,20 +6,34 @@
 # - The HMR service requires Node internals access, so the wrapper launches
 #   node with `--expose-internals` (dsh itself never sets this flag).
 { lib
+, autoPatchelfHook
 , stdenv
+, ncurses
+, libxcb
+, libX11
+, libXi
+, libxkbcommon
 , nodejs
 , pnpm_11
 , pnpmConfigHook
 , fetchPnpmDeps
 , makeBinaryWrapper
+, musl
 , python3
 , node-gyp
 , src
+, writeShellScriptBin
 }:
 
 let
-  version = "0.3.0-rc.2";
+  version = "0.4.0-rc.1";
   pnpm = pnpm_11;
+  # GCC >= 16 implicitly links -latomic_asneeded, which musl-gcc's sysroot
+  # lacks. DSH builds its static Landlock launcher and musl Node-API addon
+  # with musl-gcc.
+  muslGcc = writeShellScriptBin "musl-gcc" ''
+    exec ${lib.getDev musl}/bin/musl-gcc -fno-link-libatomic "$@"
+  '';
   pnpmDeps = fetchPnpmDeps {
     pname = "deepseek-harness";
     inherit version src pnpm;
@@ -28,19 +42,48 @@ let
       "--fetch-timeout=600000"
       "--fetch-retries=10"
     ];
-    hash = "sha256-oevol6kvPwPsUuzVAzCaDhCf92OFB+hgJVa/0a/0GBg=";
+    hash = "sha256-NsJdcUyez25Xjg4t12noUw13K8PWqdZptPJ71rhzSWk=";
   };
 in
 stdenv.mkDerivation {
   pname = "dsh";
   inherit version src;
 
-  nativeBuildInputs = [ nodejs pnpm pnpmConfigHook makeBinaryWrapper python3 node-gyp ];
+  nativeBuildInputs = [
+    nodejs
+    pnpm
+    pnpmConfigHook
+    makeBinaryWrapper
+    python3
+    node-gyp
+  ] ++ lib.optionals stdenv.hostPlatform.isLinux [
+    autoPatchelfHook
+    muslGcc
+  ];
+  buildInputs = lib.optionals stdenv.hostPlatform.isLinux [
+    (lib.getLib stdenv.cc.cc)
+    ncurses
+    libxcb
+    libX11
+    libXi
+    libxkbcommon
+  ];
   inherit pnpmDeps;
+  # Musl variants are fallbacks on glibc systems.
+  autoPatchelfIgnoreMissingDeps = [ "libc.musl-*.so.1" ];
+  autoPatchelfFlags = [
+    "--preserve-origin"
+    "--relativize-rpath"
+  ];
+  # Build-phase prebuilt npm binaries are patched explicitly below; the
+  # installed tree is their copy.
+  dontAutoPatchelf = true;
 
   buildPhase = ''
     runHook preBuild
     pnpm install --offline --frozen-lockfile
+    # Prebuilt npm binaries carry FHS interpreters and library paths.
+    autoPatchelf "$PWD"
     # node-pty ships no linux prebuilds in its npm tarball, so its install
     # script must fall back to node-gyp — which needs python3 and the node
     # headers. Build it explicitly: pty.node and the unix spawn-helper both
@@ -61,8 +104,11 @@ stdenv.mkDerivation {
     sed -i 's|function requireBuiltin(moduleId) {|function requireBuiltin(moduleId) { try { return require(moduleId); } catch {}|' \
       node_modules/.pnpm/node-addon-require-builtin@*/node_modules/node-addon-require-builtin/lib/index.js
     # Avoid spawning git inside the sandboxed build to query the HEAD commit.
-    export DSH_CLIENT_COMMIT_HASH="3c8592f"
+    export DSH_CLIENT_COMMIT_HASH="a27af8b"
     pnpm run build
+    # The root build compiles only the host Node-API addon; also build the
+    # Landlock launcher and musl addon that upstream release packages ship.
+    pnpm --dir native/system run build:native
     runHook postBuild
   '';
 

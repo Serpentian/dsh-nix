@@ -3,8 +3,8 @@
 Nix-native packaging for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`dsh`):
 
 1. **`pkgs.dsh`** — a reproducible Nix build of the CLI, pinned to
-   [v0.3.0-rc.2](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2)
-   (`3c8592f`).
+   [v0.4.0-rc.1](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.0-rc.1)
+   (`a27af8b`).
 2. **Profile packager** — compose DSH profiles from three kinds of plugins in
    one ordered list, with build-time resolution instead of `dsh plugin`'s
    activation-time pnpm reconcile.
